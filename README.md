@@ -2,8 +2,8 @@
 
 把 openJiuwen **WorkSwarm 桌面端的免费模型额度**接入 Agent2API：支持**华为账号网页登录**（浏览器授权、回调自动认领，与桌面端远程登录同一机制），也可粘贴桌面登录的 `refresh_token`，或**导入凭据文件**（粘贴 / 拖拽 / 多选批量）；之后插件自动换取并续期 `id_token`，在 Agent2API 里直接用 WorkSwarm 的免费模型对话、看每日额度。
 
-- 插件包：`dist/workswarm-agent2api-0.1.5-wasm32-unknown-unknown.zip`（153,989 字节）
-  SHA256：`8c8bb42029b2b61641d74135424bd0b1e6137f533718f094292ba71674c4f8f9`
+- 插件包：`dist/workswarm-agent2api-0.1.6-wasm32-unknown-unknown.zip`（154,680 字节）
+  SHA256：`67fbfe02a3ef036ae28db70b73336e07e7974c5c35407df68e3da0b0b8e77127`
   （包 id 原为 `agent2api-wasm-workswarm`；因社区收录清单禁止占用官方前缀 `agent2api-wasm-`，发布版改为 `workswarm-agent2api`；provider id 不变）
 - **每分钟 token 限流（固定 400 万，按账号独立）**：上游 WorkSwarm 的硬限制就是 400 万 token/分钟，
   插件按账号累计上游 `usage.total_tokens`，本分钟用满 400 万后，下一次请求在**发出前**直接返回
@@ -15,6 +15,7 @@
 
 ## 发布与收录
 
+- **0.1.6**：接入新版 SDK 统一错误语义声明（`error_semantics`）：`login_required → relogin_required`、每日账号级共享额度 `quota_exhausted → quota_exhausted`；`Cargo.toml` / 构建脚本切换到 SDK `beta` 分支；WASM 导出 `a2a_message_limit`（128 MiB 通道上限）。
 - **0.1.5**：metadata 显式声明 `refresh_uses_account: true` —— WorkSwarm `/v1/models` 需要 id_token（无鉴权实测 401 APIG.0305），`models.refresh` 必须带账号；此前靠宿主契约库默认值兜底为 true，现显式声明避免依赖隐式默认。其余代码与 0.1.4 一致。
 - **0.1.4**：适配 WorkSwarm 桌面端 0.2.11b1 —— 协议未变，仅把内置兜底模型列表里的 `openPangu-2.0-Pro` 更新为 `openPangu-2.1-Pro`（与官方 `/v1/models` 当前 4 个模型一致）。
 - **0.1.3**：新增「导入凭据文件」登录方式（methodIndex 2，宿主 `file` 声明），登录面板现有 3 个页签。
@@ -33,13 +34,14 @@
 | 流式对话 | ✔ SSE 完整转发，finish_reason=stop + [DONE] |
 | 错误分类（402 额度耗尽） | ✔ quota_limited |
 | 限流规则声明 | ✔ error_rules `rate_limit → switch_account`（不暴露任何设置项） |
+| 错误语义声明 | ✔ `error_semantics`：`login_required → relogin_required`；每日共享额度 `quota_exhausted → quota_exhausted` |
 | 每分钟计数 | ✔ 一次对话后计时器累计 96~154 tokens（prompt 17 + completion 79~137） |
 | 超限拦截 | ✔ 固定上限 4,000,000；计数器灌到 4,000,001 后请求前即 429，未向上游发出任何请求 |
 | 网页登录协议（authorize URL / PKCE / claim 轮询） | ✔ ECS 真实返回 202 等待授权；浏览器授权一步需在客户端里人工完成 |
 
 ## 安装与登录
 
-1. **导入插件**：Agent2API → 插件页 → 导入本地插件包 → 选择 `dist/workswarm-agent2api-0.1.5-wasm32-unknown-unknown.zip`。
+1. **导入插件**：Agent2API → 插件页 → 导入本地插件包 → 选择 `dist/workswarm-agent2api-0.1.6-wasm32-unknown-unknown.zip`。
 2. **添加账号**（三选一）：
    - **方式 A：华为账号网页登录（推荐）**：添加账号 → 选「华为账号网页登录」→ 浏览器打开华为官方授权页 → 登录并授权 → 插件每 2 秒向官方 ECS 认领授权结果，成功后自动添加账号，全程不用复制粘贴。远程访问面板时，也可把授权后浏览器里的回调地址粘贴进来兜底。
    - **方式 B：粘贴 refresh_token**：确保 WorkSwarm 桌面端已登录华为账号（无需保持运行），执行：
@@ -129,7 +131,7 @@ login.poll（每 2s）：POST https://aigw.openjiuwen.com/account-kit/claim
 pwsh -File build.ps1
 ```
 
-产物在 `dist/`。`Cargo.toml` 里 SDK 用 git 依赖（发布规范），`build.ps1` 构建时自动换成本地路径依赖。
+产物在 `dist/`。`Cargo.toml` 里 SDK 用 git 依赖（当前指向含新版 `error_semantics` 辅助接口的 `beta` 分支），`build.ps1` 构建时自动下载 `beta` SDK 并换成本地路径依赖。
 
 ## 离线冒烟测试（无需 Agent2API 客户端）
 
@@ -145,8 +147,8 @@ node smoke-test.mjs dist\workswarm.wasm
 node test-credential-import.mjs
 ```
 
-覆盖 页签声明与本地化标签、四种凭据形态（平铺 / 嵌套 / 裸令牌 / 批量 `authFileContent`）、
-五类错误分支（加密 `sessions.json`、坏 JSON、缺字段、空内容、上游拒绝且脱敏），共 17 项断言。
+覆盖 页签声明与本地化标签、`error_semantics` 声明、四种凭据形态（平铺 / 嵌套 / 裸令牌 / 批量 `authFileContent`）、
+五类错误分支（加密 `sessions.json`、坏 JSON、缺字段、空内容、上游拒绝且脱敏），共 19 项断言。
 
 ## 文件清单
 
