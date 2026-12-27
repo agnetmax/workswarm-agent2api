@@ -132,6 +132,17 @@ let pass = 0;
 const check = (cond, msg) => { if (!cond) throw new Error('断言失败: ' + msg); pass++; };
 
 // ---------- 1. 页签声明 ----------
+const providerInfo = okCall('init', {})[0];
+check(
+  (providerInfo.error_semantics || []).some((s) => s.semantic === 'relogin_required' && s.codes?.includes('login_required')),
+  '缺少 login_required → relogin_required 语义声明',
+);
+check(
+  (providerInfo.error_semantics || []).some((s) => s.semantic === 'quota_exhausted' && s.codes?.includes('quota_exhausted')),
+  '缺少 quota_exhausted → quota_exhausted 语义声明',
+);
+console.log('[PASS] provider.info error_semantics：relogin_required + quota_exhausted');
+
 const methodsZh = okCall('admin.action', { action: 'auth.methods', payload: { locale: 'zh-CN' } });
 const listZh = Array.isArray(methodsZh) ? methodsZh : methodsZh.methods;
 check(listZh.length === 3, '应有 3 个登录方式，实际 ' + listZh.length);
