@@ -16,12 +16,12 @@ $env:PATH = (Split-Path $cargo) + ";$env:PATH"
 # 2. 准备 SDK（git 依赖需要 git；这里统一改用本地路径依赖，免装 git）
 if (-not $SdkPath) {
   $cache = Join-Path $env:TEMP 'agent2api-workswarm-build'
-  $SdkPath = "$cache\Agent2Providers-main\wasm\sdk"
+  $SdkPath = "$cache\Agent2Providers-beta\wasm\sdk"
   if (-not (Test-Path -LiteralPath $SdkPath)) {
     New-Item -ItemType Directory -Force -Path $cache | Out-Null
     $zip = "$cache\Agent2Providers.zip"
-    Write-Host '下载 Agent2Providers 参考仓库（含 SDK）…'
-    Invoke-WebRequest -Uri 'https://codeload.github.com/ProvidersPlugin/Agent2Providers/zip/refs/heads/main' -OutFile $zip -UseBasicParsing
+    Write-Host '下载 Agent2Providers beta 分支（含新版 SDK）…'
+    Invoke-WebRequest -Uri 'https://codeload.github.com/ProvidersPlugin/Agent2Providers/zip/refs/heads/beta' -OutFile $zip -UseBasicParsing
     Expand-Archive -LiteralPath $zip -DestinationPath $cache -Force
   }
 }
@@ -60,6 +60,7 @@ $zipPath = Join-Path $dist $zipName
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -LiteralPath "$stage\pack.json", "$stage\wasm.json", "$stage\workswarm.wasm", "$stage\assets" -DestinationPath $zipPath
 Remove-Item -LiteralPath $stage -Recurse -Force
+Copy-Item -LiteralPath $wasm -Destination "$dist\workswarm.wasm" -Force
 
 $size = (Get-Item -LiteralPath $zipPath).Length
 $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLower()
