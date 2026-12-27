@@ -62,12 +62,20 @@ fn metadata() -> Value {
         "default_models": fallback_models()
     });
     // rate_limit / quota 默认动作就是 switch_account；把本地每分钟限流也归到这一类
-    sdk::error_rules::attach(
+    let meta = sdk::error_rules::attach(
         meta,
         vec![
             sdk::error_rules::class("rate_limit", &[429], &["rate_limited", "workswarm_tpm_limit"]),
         ],
         vec![],
+    );
+    // 登录失效需要重登；每日 30 USD 为账号级共享额度，耗尽按账号级 quota_exhausted 语义处理。
+    sdk::error_rules::attach_semantics(
+        meta,
+        vec![
+            sdk::error_rules::semantic(sdk::error_rules::SEMANTIC_RELOGIN_REQUIRED, &["login_required"]),
+            sdk::error_rules::semantic(sdk::error_rules::SEMANTIC_QUOTA_EXHAUSTED, &["quota_exhausted"]),
+        ],
     )
 }
 
